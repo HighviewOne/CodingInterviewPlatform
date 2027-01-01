@@ -1,10 +1,12 @@
-// frontend/src/App.jsx
 import { useState, useEffect, useRef } from 'react';
 import Editor from '@monaco-editor/react';
 import './App.css';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001';
-const WS_URL = import.meta.env.VITE_WS_URL || 'ws://localhost:3001';
+const API_URL = import.meta.env.VITE_API_URL || '';
+const WS_URL =
+  import.meta.env.VITE_WS_URL ||
+  `${window.location.protocol === 'https:' ? 'wss' : 'ws'}://${window.location.host}/ws`;
+const PYODIDE_URL = 'https://cdn.jsdelivr.net/pyodide/v314.0.8/full/';
 
 function App() {
   const [sessionId, setSessionId] = useState('');
@@ -26,9 +28,9 @@ function App() {
 
   const loadPyodide = async () => {
     try {
-      const { loadPyodide } = await import('pyodide');
+      const { loadPyodide } = await import(/* @vite-ignore */ `${PYODIDE_URL}pyodide.mjs`);
       pyodideRef.current = await loadPyodide({
-        indexURL: 'https://cdn.jsdelivr.net/pyodide/v0.24.1/full/'
+        indexURL: PYODIDE_URL
       });
     } catch (error) {
       console.error('Failed to load Pyodide:', error);
@@ -70,7 +72,9 @@ function App() {
 
   // WebSocket connection
   const connectWebSocket = (id) => {
+    wsRef.current?.close();
     const ws = new WebSocket(WS_URL);
+    wsRef.current = ws;
 
     ws.onopen = () => {
       setConnected(true);
@@ -95,10 +99,9 @@ function App() {
     };
 
     ws.onclose = () => {
-      setConnected(false);
+      // Ignore a socket that a newer one has already replaced
+      if (wsRef.current === ws) setConnected(false);
     };
-
-    wsRef.current = ws;
   };
 
   // Handle code changes
@@ -153,8 +156,12 @@ function App() {
 
         if (pyodideRef.current) {
           try {
+            const lines = [];
+            pyodideRef.current.setStdout({ batched: (line) => lines.push(line) });
+            pyodideRef.current.setStderr({ batched: (line) => lines.push(line) });
             const result = await pyodideRef.current.runPythonAsync(code);
-            setOutput(result !== undefined ? String(result) : 'Execution completed successfully');
+            if (result !== undefined) lines.push(String(result));
+            setOutput(lines.join('\n') || 'Execution completed successfully');
           } catch (error) {
             setOutput(`Error: ${error.message}`);
           }

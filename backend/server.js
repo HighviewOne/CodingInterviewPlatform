@@ -1,8 +1,9 @@
-// backend/server.js
+const { randomUUID } = require('crypto');
+const fs = require('fs');
+const path = require('path');
 const express = require('express');
 const { WebSocketServer } = require('ws');
 const cors = require('cors');
-const { v4: uuidv4 } = require('uuid');
 require('dotenv').config();
 
 const app = express();
@@ -16,7 +17,7 @@ const sessions = new Map();
 
 // Create session endpoint
 app.post('/api/sessions', (req, res) => {
-  const sessionId = uuidv4();
+  const sessionId = randomUUID();
   sessions.set(sessionId, {
     id: sessionId,
     code: '// Start coding here...',
@@ -46,6 +47,12 @@ app.get('/api/sessions/:sessionId', (req, res) => {
 app.get('/health', (req, res) => {
   res.json({ status: 'ok' });
 });
+
+// After `npm run build`, serve the frontend from the same port (production and Docker)
+const distDir = path.join(__dirname, '../frontend/dist');
+if (fs.existsSync(distDir)) {
+  app.use(express.static(distDir));
+}
 
 const server = app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);

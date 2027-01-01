@@ -2,12 +2,14 @@
 
 A real-time collaborative coding platform for conducting technical interviews with multiple participants.
 
+![A Python session in the editor, with its output below](docs/screenshot.png)
+
 ## Features
 
 - 🔗 **Shareable Session Links** - Create unique sessions and share with candidates
 - ⚡ **Real-time Collaboration** - Multiple users can edit code simultaneously
 - 🎨 **Syntax Highlighting** - Support for JavaScript and Python with Monaco Editor
-- 🚀 **Code Execution** - Run code safely in the browser using WASM
+- 🚀 **Code Execution** - JavaScript and Python run in the browser, not on the server
 - 🔄 **Live Updates** - Changes sync instantly across all connected clients
 
 ## Tech Stack
@@ -15,38 +17,29 @@ A real-time collaborative coding platform for conducting technical interviews wi
 - **Frontend**: React + Vite, Monaco Editor, Pyodide
 - **Backend**: Express.js, WebSockets (ws)
 - **Real-time**: WebSocket for bidirectional communication
-- **Code Execution**: JavaScript (eval), Python (Pyodide/WASM)
+- **Code Execution**: JavaScript (`eval`), Python (Pyodide/WASM, loaded from a CDN)
 
 ## Prerequisites
 
-- Node.js 18+ 
-- npm or yarn
+- Node.js 20+ and npm
+- An internet connection (the Monaco editor and Pyodide load from a CDN)
 
 ## Installation
 
 ### Clone the repository
 
 ```bash
-git clone <your-repo-url>
-cd coding-interview-platform
+git clone https://github.com/HighviewOne/CodingInterviewPlatform.git
+cd CodingInterviewPlatform
 ```
 
 ### Install dependencies
 
 ```bash
-# Install root dependencies
-npm install
-
-# Install backend dependencies
-cd backend
-npm install
-cd ..
-
-# Install frontend dependencies
-cd frontend
-npm install
-cd ..
+npm run setup
 ```
+
+This installs the root, `backend/` and `frontend/` packages.
 
 ## Running the Application
 
@@ -58,21 +51,16 @@ Run both frontend and backend concurrently:
 npm run dev
 ```
 
-This will start:
-- Backend server on http://localhost:3001
-- Frontend dev server on http://localhost:5173
+Open http://localhost:5173. The backend runs on port 3001, and the dev server passes `/api` and `/ws` on to it.
 
 ### Production Mode
 
 ```bash
-# Build frontend
-cd frontend
 npm run build
-cd ..
-
-# Start backend server
 npm start
 ```
+
+Open http://localhost:3001. The backend serves the built frontend from the same port.
 
 ## Testing
 
@@ -81,6 +69,8 @@ npm start
 ```bash
 npm test
 ```
+
+Port 3001 must be free, so stop `npm run dev` first.
 
 The tests cover:
 - Session creation and retrieval
@@ -121,17 +111,24 @@ Access the application at http://localhost:3001
 
 4. **Execute Code**
    - Click "Run Code" to execute in the browser
-   - JavaScript uses native eval
-   - Python uses Pyodide (WebAssembly)
+   - JavaScript uses `eval`, and `console.log` output is shown
+   - Python uses Pyodide (WebAssembly), and `print` output is shown. The first run takes a few seconds to load.
+
+## Limits
+
+- Sessions are kept in memory. Restarting the server ends them.
+- Anyone with the link can join and edit. There are no accounts.
+- JavaScript runs with `eval` in the page, not in a sandbox. Only run code from people you trust.
 
 ## Project Structure
 
 ```
-coding-interview-platform/
+CodingInterviewPlatform/
 ├── backend/
 │   ├── server.js           # Express + WebSocket server
 │   └── package.json
 ├── frontend/
+│   ├── index.html
 │   ├── src/
 │   │   ├── App.jsx         # Main React component
 │   │   ├── main.jsx
@@ -140,6 +137,9 @@ coding-interview-platform/
 │   └── vite.config.js
 ├── tests/
 │   └── integration.test.js
+├── docs/
+│   └── screenshot.png
+├── AGENTS.md               # Git prompts used for the homework
 ├── Dockerfile
 ├── package.json            # Root package with scripts
 └── README.md
@@ -147,18 +147,10 @@ coding-interview-platform/
 
 ## Environment Variables
 
-Create `.env` files if needed:
+All optional. Copy `backend/.env.example` or `frontend/.env.example` to `.env` to change them.
 
-**Backend (.env)**
-```
-PORT=3001
-```
-
-**Frontend (.env)**
-```
-VITE_API_URL=http://localhost:3001
-VITE_WS_URL=ws://localhost:3001
-```
+- `PORT` (backend): server port, 3001 by default
+- `VITE_API_URL`, `VITE_WS_URL` (frontend): only needed if the backend runs on a different host
 
 ## API Endpoints
 
@@ -183,58 +175,20 @@ VITE_WS_URL=ws://localhost:3001
 ## Libraries Used
 
 ### Syntax Highlighting
-- **@monaco-editor/react** (v4.6.0) - Monaco Editor React wrapper
+- **@monaco-editor/react** - Monaco Editor React wrapper
   - Same editor that powers VS Code
   - Built-in syntax highlighting for 100+ languages
   - IntelliSense and autocomplete
 
 ### Code Execution
-- **Pyodide** (v0.24.1) - Python runtime compiled to WebAssembly
+- **Pyodide** - Python runtime compiled to WebAssembly
   - Runs Python directly in the browser
   - No server-side execution needed
   - Includes scientific Python packages
 
-## Deployment Options
+## Deployment
 
-### Recommended Services
-
-1. **Railway** (Easiest)
-   - Connect GitHub repository
-   - Auto-deploy on push
-   - Free tier available
-
-2. **Render**
-   - Free web services
-   - Auto-deploy from Git
-   - Supports Docker
-
-3. **Heroku**
-   - Easy setup with CLI
-   - Free tier (with limitations)
-
-4. **DigitalOcean App Platform**
-   - $5/month starter
-   - Auto-scaling
-
-5. **AWS ECS / Fargate**
-   - Most scalable
-   - Pay per use
-
-### Deployment Steps (Railway Example)
-
-```bash
-# Install Railway CLI
-npm install -g @railway/cli
-
-# Login
-railway login
-
-# Initialize project
-railway init
-
-# Deploy
-railway up
-```
+Use the Docker image on any host that supports WebSockets. Run a single instance, because sessions live in memory.
 
 ## Contributing
 
@@ -242,7 +196,7 @@ Feel free to open issues or submit pull requests!
 
 ## License
 
-MIT
+[MIT](LICENSE)
 
 ## Acknowledgments
 

@@ -1,4 +1,3 @@
-// tests/integration.test.js
 const request = require('supertest');
 const WebSocket = require('ws');
 const { app, server } = require('../backend/server');
@@ -90,92 +89,35 @@ describe('Coding Interview Platform Integration Tests', () => {
       });
     });
 
-    test('should broadcast code changes to other clients', (done) => {
+    // Opens a socket, joins the session and resolves once the server has confirmed it
+    const join = () =>
+      new Promise((resolve, reject) => {
+        const ws = new WebSocket('ws://localhost:3001');
+        ws.on('error', reject);
+        ws.on('open', () => ws.send(JSON.stringify({ type: 'join', sessionId })));
+        ws.once('message', () => resolve(ws));
+      });
+
+    const nextMessage = (ws) =>
+      new Promise((resolve) => ws.once('message', (data) => resolve(JSON.parse(data))));
+
+    test('should broadcast code changes to other clients', async () => {
       const testCode = 'console.log("Hello World");';
-      let clientsConnected = 0;
+      [ws1, ws2] = await Promise.all([join(), join()]);
 
-      ws1 = new WebSocket('ws://localhost:3001');
-      ws2 = new WebSocket('ws://localhost:3001');
+      const received = nextMessage(ws2);
+      ws1.send(JSON.stringify({ type: 'code_change', code: testCode }));
 
-      const onConnect = () => {
-        clientsConnected++;
-        if (clientsConnected === 2) {
-          // Both connected, send code change from ws1
-          ws1.send(JSON.stringify({
-            type: 'code_change',
-            code: testCode
-          }));
-        }
-      };
-
-      ws1.on('open', () => {
-        ws1.send(JSON.stringify({ type: 'join', sessionId }));
-        onConnect();
-      });
-
-      ws2.on('open', () => {
-        ws2.send(JSON.stringify({ type: 'join', sessionId }));
-        onConnect();
-      });
-
-      // Skip init messages
-      let ws1InitReceived = false;
-      let ws2InitReceived = false;
-
-      ws1.on('message', (data) => {
-        const message = JSON.parse(data);
-        if (message.type === 'init') {
-          ws1InitReceived = true;
-        }
-      });
-
-      ws2.on('message', (data) => {
-        const message = JSON.parse(data);
-        if (message.type === 'init') {
-          ws2InitReceived = true;
-        } else if (message.type === 'code_update' && ws2InitReceived) {
-          expect(message.code).toBe(testCode);
-          done();
-        }
-      });
+      expect(await received).toEqual({ type: 'code_update', code: testCode });
     });
 
-    test('should broadcast language changes', (done) => {
-      ws1 = new WebSocket('ws://localhost:3001');
-      ws2 = new WebSocket('ws://localhost:3001');
+    test('should broadcast language changes', async () => {
+      [ws1, ws2] = await Promise.all([join(), join()]);
 
-      let clientsConnected = 0;
-      let ws2InitReceived = false;
+      const received = nextMessage(ws2);
+      ws1.send(JSON.stringify({ type: 'language_change', language: 'python' }));
 
-      const onConnect = () => {
-        clientsConnected++;
-        if (clientsConnected === 2) {
-          ws1.send(JSON.stringify({
-            type: 'language_change',
-            language: 'python'
-          }));
-        }
-      };
-
-      ws1.on('open', () => {
-        ws1.send(JSON.stringify({ type: 'join', sessionId }));
-        onConnect();
-      });
-
-      ws2.on('open', () => {
-        ws2.send(JSON.stringify({ type: 'join', sessionId }));
-        onConnect();
-      });
-
-      ws2.on('message', (data) => {
-        const message = JSON.parse(data);
-        if (message.type === 'init') {
-          ws2InitReceived = true;
-        } else if (message.type === 'language_update' && ws2InitReceived) {
-          expect(message.language).toBe('python');
-          done();
-        }
-      });
+      expect(await received).toEqual({ type: 'language_update', language: 'python' });
     });
   });
 });
